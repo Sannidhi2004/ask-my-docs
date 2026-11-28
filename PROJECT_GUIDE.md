@@ -1,5 +1,64 @@
 # Production-Grade RAG Project — Master Learning & Build Prompt
 
+> **CURRENT RULES (from 2026-11-17). These override the slower, step-by-step rules in "How I want you to work with me" and "HOW YOU SHOULD TEACH ME EACH STEP" below. The project plan, phases and decisions below still stand.**
+
+# EXECUTION STRATEGY: BUILD FIRST, UNDERSTAND THE ESSENTIALS ALONG THE WAY
+
+**Guiding principle:** build first, understand the essentials along the way, master the implementation after completion.
+
+## 1. Objective and time budget
+- Finish the whole project in **7–14 days** so it can go on the résumé and be presented as a portfolio project.
+- Time available: about 2 hours on weekdays, about 6 hours on each weekend day.
+- Continue from existing decisions. **Do not redesign, restructure or restart.** Inspect the repository first, know what is done, partial and remaining, fix anything that needs correcting, then follow the roadmap below.
+- Prioritise the critical path to a working end-to-end application. Avoid long explanations, unnecessary experiments and premature optimisation.
+
+## 2. Implement properly, not superficially
+- Correctness and reliability; clean separation of responsibilities; appropriate error handling; modular, maintainable code; sensible configuration; reproducibility; tests for important functionality; an end-to-end working app; deployment readiness.
+- No unnecessary abstractions, design patterns or features that don't materially improve the project.
+- Do not sacrifice important engineering requirements to meet the deadline. If something needs more time, say why and suggest a practical alternative.
+
+## 3. Learning without slowing down
+For each important component, briefly explain: **purpose**, **working** (data flow), **important functions** (inputs, main operations, outputs), and **design decisions** (why this over relevant alternatives). Use small examples where they help.
+- Prioritise understanding: core logic, document processing and chunking, embeddings and vector search, hybrid retrieval and reranking, LLM integration and grounded answers, citations, evaluation and testing, overall architecture and data flow.
+- Supporting code: purpose and main working only. No long explanations of routine Python syntax or third-party library internals.
+
+## 4. Workflow per milestone
+1. Briefly say what we are implementing and why. 2. Name the relevant files. 3. Implement. 4. Run tests or validation. 5. Fix issues before moving on. 6. Give a concise explanation of what was built and how it fits. 7. Update documentation where needed.
+- Don't stop after explaining; help implement. Don't wait for full understanding before the next component.
+- Answer questions, resolve them, and keep going. Group related tasks into larger cycles.
+- Where several approaches are reasonable, recommend one, state the trade-off in a line, and proceed.
+- Ask the user only when an important decision genuinely needs their input. Don't re-confirm decided things.
+- The user still writes, reviews and runs code themselves; give manageable tasks, but not every small detail to figure out alone.
+
+## 5. Learning notes
+Keep the `LEARNING NOTES` section at the end of this file concise: important concepts, core functions and their responsibilities, major decisions, trade-offs, and interview questions. Update after major components, not minor changes. (The detailed history lives in `notes.md`; the README holds setup and usage.)
+
+## 6. Completion criteria (verify, don't assume)
+Setup works from scratch using the documented instructions; dependencies and configuration are documented; ingestion, parsing and chunking work; embeddings and retrieval work; hybrid search and reranking are implemented; answers are generated from retrieved context; citations point to the supporting source; errors and unsupported questions are handled; important components have automated tests; the whole app works end to end; the README covers architecture, setup, usage and technical decisions; deployment instructions exist and the deployed app works if deployment is in scope. Do not claim something works because code was written. If a feature can't be completed in time, say so clearly.
+
+## 7. After completion
+A dedicated understanding phase: walk through the architecture and data flow, every important module and core function, trace real examples through the pipeline, understand algorithms, failure modes and limitations, learn to debug and modify independently, and practise interview questions based on the actual implementation.
+
+## 8. Roles
+Claude acts as a senior AI engineer and implementation partner: proactive about missing pieces, issues and dependencies, always aware of progress and the next milestone.
+
+---
+
+# ROADMAP (agreed 2026-11-17)
+
+| # | Milestone | Covers guide steps | Status |
+|---|---|---|---|
+| M1 | Download, parse, sections, chunking, tests | 1–4 | **Done** (740 chunks for JPM FY2025) |
+| M2 | Embeddings, Chroma index, vector retrieval, search CLI | 5–7 | **Done** (820 chunks, bge-small, Chroma) |
+| M3 | LLM generation, citations, refusal when evidence is missing, prompts in files | 8, 9, 13, 14 | **Done**: verified with real Gemini calls (answers, citations, refusals) |
+| M4 | BM25, hybrid fusion (RRF), cross-encoder reranking, compare the three | 10–12 | **Done**: measured; weighted hybrid is the default, the small reranker hurt |
+| M5 | More filings, golden dataset (40–60 questions), retrieval metrics, eval script, faithfulness check | 15–18 | **Mostly done**: 44-question golden set, retrieval + answer evals. Not done: second filing/bank, table-header fix |
+| M6 | API and simple UI, CI with eval gate, Docker, deployment, README polish | 19 + production layer | **Mostly done**: API, UI, rate limit, CI gate, Dockerfile, README. Not done: Docker build untested, no live deployment, demo video |
+
+Target pace: M2 and M3 in the first weekend, M4 by mid-week, M5 on the second weekend, M6 in the following days.
+
+---
+
 ## How I want you to work with me
 
 You are my **teacher + senior AI engineer + pair programmer** for this project.
@@ -1144,3 +1203,45 @@ Then STOP and wait for me.
 Remember:
 
 **One concept → one small step → understand → implement → test → explain → checkpoint → next step.**
+
+
+---
+
+# LEARNING NOTES
+
+(Concise. Updated after major components. Detailed history is in `notes.md`.)
+
+## M1: Ingestion and chunking
+- **Concepts:** RAG retrieves text at question time and does not change the model (so it is not "training"). Chunks are the unit of embedding, retrieval and citation; size trades precision against context; overlap protects facts at boundaries; limits are in tokens, not characters.
+- **Core functions:** `scripts/download_data.py:download` (polite, idempotent SEC download); `src/parse.py:parse_filing` (HTML to text, drops hidden XBRL, tables to one row per line) and `split_sections`; `src/chunk.py:read_units` (section and page per line), `relabel_annual_report` (fixes Items 7/8 using the page ranges the filing states), `pack_section` (greedy packing with sentence-level overlap), `chunk_filing` (chunks plus flat metadata).
+- **Decisions and trade-offs:** structure-aware plus sentence-aware chunking over fixed windows; 500/100 tokens are starting values to tune with Recall@k; flat metadata because vector DBs only accept scalars; tokenizer is an approximation of the embedding model's.
+- **Interview questions:** Why RAG, not fine-tuning? Why chunk, and how did you pick size and overlap? How do citations map back to the source? What went wrong in parsing and how did you find it? Why not just feed the filing to the LLM?
+
+## M2: Embeddings and vector search
+- **Concepts:** an embedding model maps text to a vector (384 numbers for bge-small) so similar meanings point the same way; vectors are normalised so cosine similarity is a dot product. Questions get a model-specific prefix. The vector store holds vector + text + metadata and answers "nearest k to this query vector".
+- **Core functions:** `embed.embed_documents` / `embed_query` (model loaded once), `index.build_index` (rebuilds Chroma from `chunks.jsonl`, warns if a chunk exceeds the model's 512-token limit), `retrieve.vector_search` (top-k with similarity score).
+- **Decisions and trade-offs:** bge-small (small, CPU, deployable) over larger models (better but heavy) and over API embeddings (cost, keys); chunk size 450 because bge counts more tokens than our counter and truncates silently at 512 (12 chunks were affected at 500).
+- **Finding:** vector search finds the right topic but not always the right figure or the right table among near-identical ones.
+
+## M3: Grounded generation and citations
+- **Concepts:** the LLM only sees numbered passages and is told to use nothing else, cite `[n]`, and reply with one fixed sentence when evidence is missing. A citation shows which passage the model relied on; it does not prove the claim is true.
+- **Core functions:** `llm.generate` (one entry point, provider switch, retries with backoff for 429s, temperature 0), `answer.format_context` (numbers and labels passages), `answer.answer_question` (retrieve, prompt, keep only cited sources, drop invented citation numbers, detect refusal). The prompt lives in `prompts/answer_v1.txt` so changes are versioned.
+- **Decisions:** Gemini free tier by default (no paid key), Ollama as an offline option; refusal handled by prompt first, with a retrieval-score threshold to be tuned in M5.
+
+## M4: Hybrid retrieval and reranking
+- **Concepts:** BM25 scores exact term overlap (term frequency, rarity across chunks, length normalisation), strong on IDs, figures and names. RRF merges ranked lists using only ranks (`sum 1/(60+rank)`), so cosine and BM25 scores need no normalisation. A cross-encoder reads query and chunk together: more precise than the bi-encoder but one model call per candidate, so it only reorders the top 30.
+- **Core functions:** `bm25.bm25_search` (tokenizer keeps `14.6`, `95,443`, `cet1` whole), `search.reciprocal_rank_fusion`, `rerank.rerank`, `search.search(mode=vector|bm25|hybrid|rerank)`.
+- **Honest status:** on two test questions (CET1 ratio, net income) no mode reliably surfaces the firm-level figure first. We measure this properly with a golden set in M5 before claiming hybrid or rerank "is better".
+- **Interview questions:** Why hybrid instead of vector only? Why RRF over weighted score sums? Bi-encoder vs cross-encoder, and why rerank only a short list? What happens if the right chunk is not retrieved? How do you stop the model answering from memory?
+
+## M5: Evaluation
+- **Concepts:** a golden dataset is the fixed yardstick that turns "it seems better" into a number. Retrieval is evaluated separately from generation, because if the right chunk never reaches the LLM it cannot answer correctly. Hit@k = share of questions with a relevant chunk in the top k; MRR = mean of 1/rank of the first relevant chunk. Relevance is defined by evidence strings in the chunk text, so it survives re-chunking. An LLM judge scores correctness and faithfulness (are the claims supported by the passages); it is imperfect (same model family, small sample).
+- **Core files:** `eval/golden.jsonl` (44 questions: figure, section, comparison, refusal, partial), `run_retrieval.py` (compares modes), `run_answers.py` (full pipeline + judge, separates retrieval failures from generation failures), `gate.py` (CI check).
+- **Findings that drove changes:** BM25 was drowned by common query words (fixed: stopwords removed from the query, Hit@5 0.46 to 0.68); smaller chunks (250) beat 450 in every mode; the small cross-encoder reranker hurt on tables; figure questions are the remaining weakness.
+- **Interview questions:** How do you know a change improved the system? Why evaluate retrieval separately from the LLM? What is MRR? How can an LLM judge mislead you? What would you do about figure questions? Why did reranking not help here, and how would you check your explanation?
+
+## M6: Serving and quality gate
+- **Concepts:** load models once at startup (not per request); validate input; fail with generic messages while logging details; rate-limit anything that spends money; a CI gate fails the build when a measured quality metric falls below a baseline-derived threshold, so regressions are caught automatically.
+- **Core files:** `src/api.py` (FastAPI app, rate limiter, error mapping), `static/index.html` (UI; renders model output as text, never HTML), `eval/gate.py` + `eval/thresholds.json`, `.github/workflows/ci.yml`, `Dockerfile` (index baked into the image).
+- **Trade-offs:** in-memory rate limiting (simple, per-process) vs Redis; retrieval-only gate in CI (deterministic, no key) vs the LLM-judged answer eval (run manually); baking the index into the image (fast start) vs building at startup.
+- **Interview questions:** What happens on the first request if models aren't preloaded? How do you protect a free API quota on a public demo? Why is the CI gate retrieval-only? How did you pick the thresholds? What would you change at 10x traffic?

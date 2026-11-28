@@ -1,0 +1,12 @@
+.venv
+.git
+.env
+data
+chroma_db
+eval/results
+__pycache__
+*.pyc
+tests
+test.py
+notes.md
+PROJECT_GUIDE.md
