@@ -9,13 +9,8 @@ ROOT = Path(__file__).resolve().parent.parent
 RAW_DIR = ROOT / "data" / "raw"
 
 
-def output_name(source):
-    ticker = source["company"].split()[0].lower()
-    return f"{ticker}_{source['form'].lower().replace('-', '')}_{source['fiscal_year']}.htm"
-
-
 def download(source, user_agent):
-    path = RAW_DIR / output_name(source)
+    path = RAW_DIR / source["file"]
     if path.exists():
         print(f"skip   {path.name} (already downloaded)")
         return
