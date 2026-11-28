@@ -1,0 +1,7 @@
+{
+  "mode": "hybrid",
+  "_note": "Baseline measured 2026-11-28 on the golden set (hybrid, 250/50 chunks): hit@5 0.68, hit@10 0.81, MRR 0.54. Thresholds sit a little below to tolerate small embedding or library differences; raise them when retrieval improves.",
+  "hit@5": 0.60,
+  "hit@10": 0.70,
+  "mrr": 0.47
+}
