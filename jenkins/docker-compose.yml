@@ -1,0 +1,12 @@
+# Run:  JENKINS_ADMIN_PASSWORD=choose-one SEC_USER_AGENT="Your Name you@example.com" docker compose up --build
+# Open: http://localhost:8080  (user: admin)
+services:
+  jenkins:
+    build: .
+    ports: ["8080:8080"]
+    environment:
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:?set JENKINS_ADMIN_PASSWORD}
+      SEC_USER_AGENT: ${SEC_USER_AGENT:?set SEC_USER_AGENT}
+    volumes: ["jenkins_home:/var/jenkins_home"]
+volumes:
+  jenkins_home:
