@@ -4,7 +4,7 @@ WORKDIR /app
 ENV PYTHONUNBUFFERED=1 HF_HOME=/app/.cache/huggingface
 
 # CPU-only PyTorch first: the default wheel pulls ~2 GB of CUDA libraries.
-RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
+RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 

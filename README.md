@@ -119,7 +119,7 @@ python eval/gate.py                    # CI gate: exit 1 if retrieval falls belo
 
 ## Deployment
 
-The `Dockerfile` bakes the corpus and index into the image, so the container starts in seconds and needs no volume. **It has not been built or run in this project's development environment (Docker was not installed there)**, so treat the first build as part of setup.
+The `Dockerfile` bakes the corpus and index into the image, so the container starts in seconds and needs no volume. Built and tested locally (2.6 GB image, starts in seconds, answers questions through the container). Use `/snap/bin/docker` on WSL if the Docker Desktop CLI shadows it.
 
 ```bash
 docker build --build-arg SEC_USER_AGENT="Your Name you@example.com" -t askmydocs .
