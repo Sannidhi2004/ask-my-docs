@@ -150,6 +150,7 @@ python -m src.search "CET1 ratio" -k 3                                   # compa
 | SEC returns `403` | The contact string must look like a real contact (name and email); placeholders or noreply addresses may be rejected |
 | `503` from `/ask` | Gemini key missing/invalid or rate-limited; check `.env` and wait a minute |
 | First run is slow | The embedding model (~130 MB) downloads once, then it is cached |
+| `container name "/ask" is already in use` | A previous run was force-killed: `docker rm -f ask`. Press `Ctrl+C` once and wait for a clean stop |
 | `docker: permission denied` | Add yourself to the `docker` group and restart the Docker service |
 
 ## Evaluation and tests
