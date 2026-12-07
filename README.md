@@ -1,8 +1,26 @@
-# Ask My Docs
+<div align="center">
 
-A retrieval-augmented question-answering system over SEC 10-K annual reports. Ask a question in plain English and get an answer drawn **only** from the filing, with page-level citations, or an explicit refusal when the filing doesn't contain the answer.
+# 📄 Ask My Docs
 
-Current corpus: JPMorgan Chase Form 10-K, fiscal year 2025 (about 1,460 chunks). Built without a RAG framework, so every stage (parsing, chunking, retrieval, fusion, prompting, citation checking, evaluation) is visible code.
+**Ask questions about SEC 10-K annual reports and get answers that cite the filing, or an honest "I don't know".**
+
+[![CI](https://github.com/Sannidhi2004/ask-my-docs/actions/workflows/ci.yml/badge.svg)](https://github.com/Sannidhi2004/ask-my-docs/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.10+-3776ab)
+![License](https://img.shields.io/badge/framework-none%20(plain%20Python)-informational)
+
+[Quick start](#-run-it-locally) · [How it works](#how-it-works) · [Results](#results) · [API](#api) · [CI and Jenkins](#continuous-integration) · [Deploy](#deployment)
+
+</div>
+
+Current corpus: **JPMorgan Chase Form 10-K, fiscal year 2025** (about 1,460 chunks). Built without a RAG framework, so every stage (parsing, chunking, retrieval, fusion, prompting, citation checking, evaluation) is visible code.
+
+| | |
+|---|---|
+| 🔎 **Hybrid retrieval** | BM25 keyword search + bge-small vector search, merged with weighted reciprocal rank fusion |
+| 📌 **Grounded answers** | Cites `[n]` passages with page numbers and links to the filing; refuses when the filing has no answer |
+| 🧪 **Measured** | 44-question golden set, Hit@k / MRR, LLM judge, and a CI quality gate |
+| 💬 **Chat UI** | Sidebar with new chats, saved history and pinned chats (stored in your browser) |
+| 🐳 **Reproducible** | Run with Python or with Docker; CI on GitHub Actions and a Jenkinsfile |
 
 ## How it works
 
@@ -66,34 +84,73 @@ How to read this: **when retrieval finds the evidence the answer is right every 
 
 What the evaluation caught: one refusal question (Bitcoin holdings) was reported as *answered with 6 sources*, because the model had appended citations to its refusal sentence and the exact-match check missed it. Detection now strips citations first, a regression test covers it, and the 7 refusal questions were re-run (7/7). Run `python eval/run_answers.py` to reproduce; the judge is Gemini (`gemini-3.5-flash-lite`), 37 judged answers, so one question is about 3 percentage points.
 
-## Quick start
+## 🚀 Run it locally
 
-Requires Python 3.10+. No GPU needed. You need a free Gemini API key from [aistudio.google.com](https://aistudio.google.com).
+You need a free **Gemini API key** from [aistudio.google.com/apikey](https://aistudio.google.com/apikey) and a contact string for the SEC (`"Your Name your@email"`), which the SEC requires in every download request. No GPU is needed.
+
+First, in any case:
 
 ```bash
-git clone <repo-url> && cd production_rag
-python3 -m venv .venv
-source .venv/bin/activate          # re-run this in every new terminal; Windows: .venv\Scripts\activate
-
-# CPU-only PyTorch first (the default wheel pulls ~2 GB of CUDA libraries)
-pip install torch --index-url https://download.pytorch.org/whl/cpu
-pip install -r requirements.txt
-
-cp .env.example .env      # then edit .env: add GEMINI_API_KEY
-export SEC_USER_AGENT="Your Name your.email@example.com"   # the SEC requires a contact in every request
-
-python scripts/download_data.py     # fetch the filing(s) listed in sources.yaml into data/raw/
-python -m src.chunk                 # parse + chunk -> data/chunks.jsonl
-python -m src.index                 # embed + store in Chroma (about 3 min on CPU; the model downloads on first run)
+git clone https://github.com/Sannidhi2004/ask-my-docs.git && cd ask-my-docs
+cp .env.example .env        # then edit .env: set GEMINI_API_KEY and SEC_USER_AGENT
 ```
 
-Use it:
+### Option A: with Docker (one command, nothing to install but Docker)
+
+The image downloads the filing, builds the index and bakes it in, so the first build takes about 5 minutes and later starts take seconds.
+
+```bash
+docker build --build-arg SEC_USER_AGENT="Your Name you@example.com" -t askmydocs .
+docker run --rm -p 7860:7860 --env-file .env askmydocs
+```
+
+Open **http://localhost:7860**. Stop with `Ctrl+C`.
+
+> **WSL note:** if Docker Desktop is also installed, `docker` may resolve to the Windows CLI. Use `/snap/bin/docker` (snap install) or enable WSL integration in Docker Desktop.
+
+### Option B: without Docker (Python virtual environment)
+
+Requires Python 3.10+.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate                 # Windows: .venv\Scripts\activate (re-run in every new terminal)
+
+pip install torch --index-url https://download.pytorch.org/whl/cpu    # CPU-only build (the default pulls ~2 GB of CUDA)
+pip install -r requirements.txt
+
+export SEC_USER_AGENT="Your Name your@email"        # or put it in .env
+python scripts/download_data.py           # fetch the filing(s) in sources.yaml -> data/raw/
+python -m src.chunk                       # parse + chunk -> data/chunks.jsonl
+python -m src.index                       # embed + store in Chroma (about 3 min on CPU; model downloads on first run)
+
+uvicorn src.api:app --port 8000           # start the web app
+```
+
+Open **http://localhost:8000**. After the first setup, only the last command (inside the activated venv) is needed.
+
+### Other ways to use it
 
 ```bash
 python -m src.answer "What was JPMorgan's net interest income in 2025?"   # command line
-uvicorn src.api:app --port 8000                                          # web app at http://localhost:8000
 python -m src.search "CET1 ratio" -k 3                                   # compare retrieval modes side by side
 ```
+
+### Using the web app
+
+- **Ask** a question, or click an example. Answers show `[n]` citations and a Sources list linking to the filing.
+- **Sidebar:** `+ New chat` starts a fresh conversation; every chat is saved and titled from its first question. Use ☆ to **pin** a chat to the top, ✕ to delete it.
+- History lives in your browser's local storage (private to you, cleared if you clear site data). Each question is answered independently; earlier questions are not fed back as context.
+
+### Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| `Set SEC_USER_AGENT first` | Export `SEC_USER_AGENT="Name email"` before `download_data.py` (the SEC rejects anonymous requests) |
+| SEC returns `403` | The contact string must look like a real contact (name and email); placeholders or noreply addresses may be rejected |
+| `503` from `/ask` | Gemini key missing/invalid or rate-limited; check `.env` and wait a minute |
+| First run is slow | The embedding model (~130 MB) downloads once, then it is cached |
+| `docker: permission denied` | Add yourself to the `docker` group and restart the Docker service |
 
 ## Evaluation and tests
 
@@ -105,7 +162,18 @@ python eval/run_answers.py             # full pipeline + LLM judge: correctness,
 python eval/gate.py                    # CI gate: exit 1 if retrieval falls below eval/thresholds.json
 ```
 
-**CI** (`.github/workflows/ci.yml`): on every push, run the tests, then rebuild the corpus and index from scratch and run the retrieval gate. Add the repository secret `SEC_USER_AGENT` ("Name email"). The answer-level judge is not in CI because it needs an API key and is rate-limited; run it locally before releases.
+### Continuous integration
+
+**GitHub Actions** (`.github/workflows/ci.yml`): on every push, run the tests, then rebuild the corpus and index from scratch and run the retrieval gate. Add the repository secret `SEC_USER_AGENT` ("Name email"). The answer-level judge is not in CI because it needs an API key and is rate-limited; run it locally before releases.
+
+**Jenkins** (`Jenkinsfile`, `jenkins/`): the same stages (setup, unit tests, build corpus and index, quality gate) as a declarative pipeline, with test results and a gate report archived. Run Jenkins locally for free in Docker:
+
+```bash
+cd jenkins
+JENKINS_ADMIN_PASSWORD=choose-one SEC_USER_AGENT="Your Name you@example.com" docker compose up --build -d
+```
+
+Open **http://localhost:8080** (user `admin`), open the `ask-my-docs` job and click **Build Now**; use *Stages* for the stage view. The job, the admin user and the credential are created automatically from `jenkins/casc.yaml`. Jenkins needs a server to run on, so for real use the hosted option is GitHub Actions.
 
 **Caveats about the evaluation:** 44 questions is small, so differences of one or two questions are noise. Expected answers were checked against the filing text by Claude, not independently by a human (see `verified_by` in `eval/golden.jsonl`). The LLM judge is the same model family as the generator, so it can be lenient. Treat the numbers as a regression signal, not ground truth.
 
@@ -119,14 +187,16 @@ python eval/gate.py                    # CI gate: exit 1 if retrieval falls belo
 
 ## Deployment
 
-The `Dockerfile` bakes the corpus and index into the image, so the container starts in seconds and needs no volume. Built and tested locally (2.6 GB image, starts in seconds, answers questions through the container). Use `/snap/bin/docker` on WSL if the Docker Desktop CLI shadows it.
+The `Dockerfile` bakes the corpus and index into the image, so the container starts in seconds and needs no volume. Built and tested locally (2.6 GB image; answers questions through the container).
+
+**Hugging Face Spaces (free CPU, Docker SDK)**: create a Docker Space, set the secret `GEMINI_API_KEY` and the variable `SEC_USER_AGENT` in its Settings, then:
 
 ```bash
-docker build --build-arg SEC_USER_AGENT="Your Name you@example.com" -t askmydocs .
-docker run -p 7860:7860 -e GEMINI_API_KEY=... askmydocs
+export HF_TOKEN=hf_...            # a Hugging Face token with WRITE access
+scripts/deploy_space.sh <username>/<space-name>
 ```
 
-Hosting on Hugging Face Spaces (free CPU tier, Docker SDK): create a Space, push this repo, add `GEMINI_API_KEY` as a secret and `SEC_USER_AGENT` as a build variable in Settings, and the app listens on port 7860. Render and Fly.io work the same way (they set `$PORT`). Set a spending cap on the API key and keep the rate limits above.
+The script pushes the current commit with the Space's config header added (the repo's README stays clean). The app listens on port 7860. Render and Fly.io work the same way (they set `$PORT`). Keep the rate limits and set a spending cap on the API key.
 
 ## Key decisions
 
@@ -159,10 +229,13 @@ src/rerank.py             optional cross-encoder reranking
 src/search.py             vector | bm25 | hybrid (weighted RRF, default) | rerank
 src/llm.py                one generate() call; Gemini or Ollama via LLM_PROVIDER; retries with backoff
 src/answer.py             retrieve -> grounded prompt -> answer + cited sources
-src/api.py, static/       FastAPI app and single-page UI
+src/api.py, static/       FastAPI app and single-page UI (sidebar with chat history and pinning)
 prompts/answer_v1.txt     the versioned system prompt
 eval/                     golden.jsonl, run_retrieval.py, run_answers.py, gate.py, thresholds.json
 tests/                    unit tests
+Dockerfile                image with the corpus and index baked in
+Jenkinsfile, jenkins/     Jenkins pipeline and a local Jenkins-in-Docker setup
+scripts/deploy_space.sh   publish to a Hugging Face Space
 notes.md                  detailed build log: what was done, why, what went wrong
 PROJECT_GUIDE.md          project rules, roadmap, learning notes
 ```
