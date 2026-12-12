@@ -116,13 +116,12 @@ Requires Python 3.10+.
 python3 -m venv .venv
 source .venv/bin/activate                 # Windows: .venv\Scripts\activate (re-run in every new terminal)
 
-pip install torch --index-url https://download.pytorch.org/whl/cpu    # CPU-only build (the default pulls ~2 GB of CUDA)
 pip install -r requirements.txt
 
 export SEC_USER_AGENT="Your Name your@email"        # or put it in .env
 python scripts/download_data.py           # fetch the filing(s) in sources.yaml -> data/raw/
 python -m src.chunk                       # parse + chunk -> data/chunks.jsonl
-python -m src.index                       # embed + store in Chroma (about 3 min on CPU; model downloads on first run)
+python -m src.index                       # embed + store in Chroma (a minute or two on CPU; the ~130 MB ONNX model downloads on first run)
 
 uvicorn src.api:app --port 8000           # start the web app
 ```
@@ -151,6 +150,7 @@ python -m src.search "CET1 ratio" -k 3                                   # compa
 | `503` from `/ask` | Gemini key missing/invalid or rate-limited; check `.env` and wait a minute |
 | First run is slow | The embedding model (~130 MB) downloads once, then it is cached |
 | `container name "/ask" is already in use` | A previous run was force-killed: `docker rm -f ask`. Press `Ctrl+C` once and wait for a clean stop |
+| Memory errors on a small host | The service needs about 375 MiB; use a host with at least 512 MB |
 | `docker: permission denied` | Add yourself to the `docker` group and restart the Docker service |
 
 ## Evaluation and tests
@@ -188,16 +188,11 @@ Open **http://localhost:8080** (user `admin`), open the `ask-my-docs` job and cl
 
 ## Deployment
 
-The `Dockerfile` bakes the corpus and index into the image, so the container starts in seconds and needs no volume. Built and tested locally (2.6 GB image; answers questions through the container).
+The `Dockerfile` bakes the corpus and index into the image, so the container starts in seconds and needs no volume. Built and tested locally (1.1 GB image; answers questions through the container).
 
-**Hugging Face Spaces (free CPU, Docker SDK)**: create a Docker Space, set the secret `GEMINI_API_KEY` and the variable `SEC_USER_AGENT` in its Settings, then:
+**Render (free tier, 512 MB):** the service uses ONNX embeddings (no PyTorch) and measured **375 MiB** under a hard 512 MB limit. Steps: push this repo to GitHub, then in the Render dashboard choose **New > Blueprint**, select the repo (it reads `render.yaml`), and enter `GEMINI_API_KEY` and `SEC_USER_AGENT` ("Name email") when asked. Environment variables on Render are private. Free services sleep after 15 minutes idle and take about a minute to wake up.
 
-```bash
-export HF_TOKEN=hf_...            # a Hugging Face token with WRITE access
-scripts/deploy_space.sh <username>/<space-name>
-```
-
-The script pushes the current commit with the Space's config header added (the repo's README stays clean). The app listens on port 7860. Render and Fly.io work the same way (they set `$PORT`). Keep the rate limits and set a spending cap on the API key.
+**Hugging Face Spaces (Docker SDK):** also supported: create a Docker Space, set the secret `GEMINI_API_KEY` and the variable `SEC_USER_AGENT` (variables on a public Space are readable by others), then `HF_TOKEN=hf_... scripts/deploy_space.sh <user>/<space>`. The app listens on port 7860. Fly.io works the same way (they set `$PORT`). Keep the rate limits and set a spending cap on the API key.
 
 ## Key decisions
 

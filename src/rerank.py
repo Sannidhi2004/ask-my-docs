@@ -1,14 +1,15 @@
 import os
 from functools import lru_cache
 
-from sentence_transformers import CrossEncoder
-
 # Small cross-encoder trained for passage ranking (22M parameters, CPU friendly, 512-token limit).
 RERANK_MODEL = os.environ.get("RERANK_MODEL", "cross-encoder/ms-marco-MiniLM-L-6-v2")
 
 
 @lru_cache(maxsize=1)
 def get_reranker():
+    # Optional feature: needs `pip install sentence-transformers` (not in requirements.txt, to keep the service small).
+    from sentence_transformers import CrossEncoder
+
     return CrossEncoder(RERANK_MODEL, max_length=512)
 
 

@@ -1,0 +1,13 @@
+# Render Blueprint: free web service built from the Dockerfile (512 MB RAM; the image uses ~375 MB).
+# Set the two secret values in the Render dashboard when prompted; they are not stored in this file.
+services:
+  - type: web
+    name: ask-my-docs
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: SEC_USER_AGENT
+        sync: false

@@ -4,7 +4,7 @@ import chromadb
 from chromadb.config import Settings
 
 from src.config import CHROMA_PATH, CHUNKS_PATH, COLLECTION
-from src.embed import embed_documents, get_model, token_lengths
+from src.embed import MAX_SEQ_LENGTH, embed_documents, token_lengths
 
 
 def get_collection(create=False):
@@ -27,7 +27,7 @@ def build_index():
     chunks = load_chunks()
     texts = [c["text"] for c in chunks]
 
-    limit = get_model().max_seq_length
+    limit = MAX_SEQ_LENGTH
     too_long = sum(1 for n in token_lengths(texts) if n > limit)
     if too_long:
         print(f"WARNING: {too_long}/{len(chunks)} chunks exceed the model's {limit}-token limit and will be truncated")

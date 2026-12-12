@@ -12,7 +12,7 @@ pipeline {
 
     environment {
         VENV = "${WORKSPACE}/.venv"
-        HF_HOME = "${WORKSPACE}/.cache/huggingface"   // embedding model is cached between builds
+        FASTEMBED_CACHE_PATH = "${WORKSPACE}/.cache/fastembed"   // embedding model is cached between builds
     }
 
     stages {
@@ -22,7 +22,6 @@ pipeline {
                     python3 -m venv "$VENV"
                     . "$VENV/bin/activate"
                     pip install --quiet --upgrade pip
-                    pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
                     pip install --quiet -r requirements.txt
                 '''
             }
