@@ -8,7 +8,7 @@
 ![Python](https://img.shields.io/badge/python-3.10+-3776ab)
 ![License](https://img.shields.io/badge/framework-none%20(plain%20Python)-informational)
 
-[Quick start](#-run-it-locally) · [How it works](#how-it-works) · [Results](#results) · [API](#api) · [CI and Jenkins](#continuous-integration) · [Deploy](#deployment)
+**[Live demo](https://ask-my-docs-jp2y.onrender.com/)** (free tier: the first load after idle takes about a minute) · [Quick start](#-run-it-locally) · [How it works](#how-it-works) · [Results](#results) · [API](#api) · [CI and Jenkins](#continuous-integration) · [Deploy](#deployment)
 
 </div>
 
